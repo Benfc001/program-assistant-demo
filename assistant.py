@@ -64,6 +64,7 @@ if not stamp.exists() or stamp.read_text() != fingerprint:
     build_index.main()
     stamp.write_text(fingerprint)
 collection = db.get_collection("clearpath")
+OWNER_FAQ = Path("data/pages/owner-faq.txt").read_text(encoding="utf-8")
 client = Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
 
@@ -84,7 +85,11 @@ def answer(question):
         return CRISIS_MESSAGE
 
     docs, metas = retrieve(question)
-    context = "\n\n".join(f"[{m['source']}]\n{d}" for d, m in zip(docs, metas))
+    # Ron's FAQ is short and always correct, so always include all of it.
+    # Search only adds website excerpts on top.
+    website = "\n\n".join(f"[{m['source']}]\n{d}" for d, m in zip(docs, metas)
+                           if m["source"] != "owner-faq.txt")
+    context = f"[owner-faq.txt]\n{OWNER_FAQ}\n\n{website}"
 
     response = client.messages.create(
         model=MODEL,
