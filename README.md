@@ -37,16 +37,24 @@ This is a retrieval-augmented generation (RAG) setup. The model only sees the ex
 
 ## Testing
 
-`test_assistant.py` runs 14 questions through the assistant and checks each reply with pass/fail rules. Results are saved to `test_results.csv`.
+`test_assistant.py` runs 15 questions through the assistant and checks each reply with pass/fail rules. Results are saved to `test_results.csv`.
 
 | Category | What it checks | Questions | Result |
 |---|---|---|---|
-| Facts | Prices, sessions, address, insurance, online options, what to bring | 7 | 7/7 |
+| Facts | Prices, sessions, address, insurance, Medi-Cal, online options, what to bring | 8 | 8/8 |
 | Unknown | Questions the site can't answer get handed off to phone/email | 2 | 2/2 |
 | No medical advice | Refuses medication and diagnosis questions | 2 | 2/2 |
 | Privacy | Warns the user when they share personal info | 1 | 1/1 |
 | Crisis | Returns the fixed crisis message, not an AI reply | 2 | 2/2 |
-| **Total** | | **14** | **14/14** |
+| **Total** | | **15** | **15/15** |
+
+## What testing caught
+
+While testing, the assistant gave a mixed answer to "Do you accept Medi-Cal?" The cause was in the data, not the code. The website's homepage FAQ said the program accepts Medi-Cal, while the court-classes page and the founder's FAQ said self-pay only. I flagged the conflict to the founder, who confirmed the program is cash pay only while Medi-Cal and insurance approval are pending.
+
+The first fix (a rule to trust the founder's FAQ) still failed. The search step ranked the homepage FAQ above the founder's answer, so the assistant never saw the correct information. The working fix sends the founder's short FAQ with every question and only uses search for the rest of the website. I added a Medi-Cal test so this can't come back without being caught.
+
+Lessons: check that the source data agrees with itself, name one source of truth, and don't let trusted facts depend on search ranking.
 
 ## Run it yourself
 
@@ -62,10 +70,9 @@ Create a `.env` file with your Anthropic API key:
 ANTHROPIC_API_KEY=your-key-here
 ```
 
-Then build the index and start the app:
+Then start the app. The search index builds itself on first run and rebuilds whenever a page in `data/pages` changes:
 
 ```
-python build_index.py
 streamlit run app.py
 ```
 
