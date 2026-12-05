@@ -39,7 +39,14 @@ Rules:
 - When you can, mention the page where the user can read more."""
 
 model = SentenceTransformer("all-MiniLM-L6-v2")
-collection = chromadb.PersistentClient(path="chroma_db").get_collection("clearpath")
+db = chromadb.PersistentClient(path="chroma_db")
+try:
+    collection = db.get_collection("clearpath")
+except Exception:
+    # no index yet (for example, on a fresh cloud server): build it once
+    import build_index
+    build_index.main()
+    collection = db.get_collection("clearpath")
 client = Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
 
