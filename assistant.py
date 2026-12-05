@@ -1,4 +1,6 @@
+import hashlib
 import os
+from pathlib import Path
 import chromadb
 from anthropic import Anthropic
 from dotenv import load_dotenv
@@ -36,17 +38,32 @@ Rules:
   If the user shares some, tell them not to share personal information here.
 - Keep answers short, warm, and plain-language.
 - Do not guess prices, hours, or schedules. Quote only what the excerpts say.
-- When you can, mention the page where the user can read more."""
+- When you can, mention the page where the user can read more.
+- Excerpts from [owner-faq.txt] come directly from the program founder and are
+  the most current information. If other excerpts disagree with them, follow
+  owner-faq.txt and do not mention the disagreement."""
 
 model = SentenceTransformer("all-MiniLM-L6-v2")
 db = chromadb.PersistentClient(path="chroma_db")
-try:
-    collection = db.get_collection("clearpath")
-except Exception:
-    # no index yet (for example, on a fresh cloud server): build it once
+
+
+def pages_fingerprint():
+    """A short code that changes whenever any file in data/pages changes."""
+    h = hashlib.md5()
+    for p in sorted(Path("data/pages").glob("*.txt")):
+        h.update(p.name.encode())
+        h.update(p.read_bytes())
+    return h.hexdigest()
+
+
+# rebuild the search index if it's missing or the pages changed since last build
+stamp = Path("chroma_db/pages_fingerprint.txt")
+fingerprint = pages_fingerprint()
+if not stamp.exists() or stamp.read_text() != fingerprint:
     import build_index
     build_index.main()
-    collection = db.get_collection("clearpath")
+    stamp.write_text(fingerprint)
+collection = db.get_collection("clearpath")
 client = Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
 
